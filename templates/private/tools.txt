@@ -1,0 +1,4 @@
+# The agent tools you use on this computer, one per line. Sync writes guidance and links skills
+# only for these. Choices: copilot (GitHub Copilot in VS Code, the Copilot app or command line),
+# claude (Claude Code), codex (OpenAI Codex), posit (Posit Assistant in Positron).
+copilot

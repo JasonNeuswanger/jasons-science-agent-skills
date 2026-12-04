@@ -1,0 +1,3 @@
+interface:
+  display_name: "Library to Zotero"
+  short_description: "Retrieve library PDFs and attach them in Zotero"
