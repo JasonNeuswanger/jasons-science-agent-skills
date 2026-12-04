@@ -10,7 +10,7 @@
 
 # How I like to work
 
-- (Add preferences here, for example: "Give me commands for PowerShell 7." or "Ask before installing packages.")
+- (Add preferences here, for example: "I mostly work in R." or "Ask before installing packages.")
 
 # My projects
 
