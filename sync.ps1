@@ -7,13 +7,15 @@ reads, and links every skill into each tool's skills folder. Never prompts.
 
 Run it without changing any computer setting:
   powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.agents\core\sync.ps1"
-Options: -Uninstall   remove the links and generated files this script made
+Options: -Check       read-only: report what is installed and what install would change; changes nothing
+         -Uninstall   remove the links and generated files this script made
          -AgentsDir   use another base folder instead of %USERPROFILE%\.agents (for testing)
          -HomeDir     use another home folder (for testing)
 
 Exit codes: 0 done, 1 bad setup, 2 a file was edited by hand or is not ours (nothing was changed).
 #>
 param(
+    [switch]$Check,
     [switch]$Uninstall,
     [string]$HomeDir = $env:USERPROFILE,
     [string]$AgentsDir = ""
@@ -82,6 +84,37 @@ $Tools = @{
     posit   = @{ Guide = (Join-Path $HomeDir '.posit\assistant\AGENTS.md');          Skills = $null }
 }
 $SharedSkills = Join-Path $AgentsDir 'skills'
+
+# ---- read-only check (used by INSTALL.md before anything changes) ----
+if ($Check) {
+    "Operating system: $([System.Environment]::OSVersion.VersionString)"
+    "PowerShell: $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition)); language mode: $($ExecutionContext.SessionState.LanguageMode)"
+    "Home folder: $HomeDir"
+    "Public copy: $(if (Test-Path -LiteralPath (Join-Path $Core 'INSTALL.md')) { "$Core (INSTALL.md present)" } else { 'MISSING or INSTALL.md not directly inside ' + $Core })"
+    "Install type: $(if (Test-Path -LiteralPath (Join-Path $Private '.synced-version')) { 'UPDATE (already installed)' } else { 'FIRST INSTALL' })"
+    "Private layer: $(if (Test-Path -LiteralPath (Join-Path $Private 'PRIVATE.md')) { 'PRIVATE.md exists' } else { 'not set up yet' }); tools.txt: $(if (Test-Path -LiteralPath (Join-Path $Private 'tools.txt')) { ((Get-Content -LiteralPath (Join-Path $Private 'tools.txt') | Where-Object { $_ -and -not $_.StartsWith('#') }) -join ', ') } else { 'not written yet' })"
+    "git: $(if (Get-Command git -ErrorAction SilentlyContinue) { 'installed' } else { 'not installed' })"
+    $seen = @()
+    if ((Get-Command code -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code')) -or (Test-Path 'C:\Program Files\Microsoft VS Code')) { $seen += 'copilot (VS Code found)' }
+    if ((Get-Command positron -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Positron')) -or (Test-Path 'C:\Program Files\Positron')) { $seen += 'posit (Positron found)' }
+    if ((Get-Command claude -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $HomeDir '.claude'))) { $seen += 'claude' }
+    if ((Get-Command codex -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $HomeDir '.codex'))) { $seen += 'codex' }
+    "Tools found on this computer: $(if ($seen) { $seen -join ', ' } else { 'none detected' })"
+    'Existing instruction files (missing = nothing to assess; ours = made by sync; edited = made by sync then changed by hand; foreign = the user''s own file, to assess):'
+    $extra = @{ 'codex override' = (Join-Path $HomeDir '.codex\AGENTS.override.md') }
+    foreach ($name in @('claude','codex','copilot','posit')) { "  ${name}: $($Tools[$name].Guide) = $(Get-FileState $Tools[$name].Guide)" }
+    "  codex override: $($extra['codex override']) = $(if (Test-Path -LiteralPath $extra['codex override']) { 'EXISTS (Codex reads it instead of AGENTS.md)' } else { 'missing' })"
+    $ci = Join-Path $HomeDir '.copilot\instructions'
+    "  copilot extra instructions: $(if (Test-Path -LiteralPath $ci) { ((Get-ChildItem -LiteralPath $ci -File).Name -join ', ') } else { 'none' })"
+    $ours = @(Get-ChildItem -LiteralPath (Join-Path $Core 'skills') -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+    $clash = @()
+    foreach ($d in @($SharedSkills, (Join-Path $HomeDir '.claude\skills'), (Join-Path $HomeDir '.copilot\skills'), (Join-Path $HomeDir '.codex\skills'))) {
+        foreach ($n in $ours) { $p = Join-Path $d $n; if ((Test-Path -LiteralPath $p) -and -not ((Test-Link $p) -and (Test-Managed (Get-LinkTarget $p)))) { $clash += $p } }
+    }
+    "Existing skill folders with the same names as ours: $(if ($clash) { $clash -join '; ' } else { 'none' })"
+    'Check finished; nothing was changed.'
+    exit 0
+}
 
 # ---- setup checks ----
 $CoreGuide = Join-Path $Core 'guidance\CORE.md'

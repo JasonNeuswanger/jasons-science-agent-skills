@@ -2,6 +2,12 @@
 
 Substantive changes, newest first. Each version number matches the `VERSION` file.
 
+## 0.1.1 (2026-12-04)
+
+Install made sturdier for any model: a read-only check (`sync.ps1 -Check`, `sync.sh --check`) replaces
+commands the agent used to improvise, the install asks for approval once instead of at several steps, and a
+leftover copy from an interrupted install is treated as a first install.
+
 ## 0.1.0 (2026-12-04)
 
 First release: general guidance for working with a scientist; skills `write-technical-prose`,

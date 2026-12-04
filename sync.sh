@@ -6,15 +6,18 @@
 # reads, and links every skill into each tool's skills folder. Never prompts.
 #
 # Run:      bash ~/.agents/core/sync.sh
-# Options:  --uninstall          remove the links and generated files this script made
+# Options:  --check              read-only: report what is installed and what install would change
+#           --uninstall          remove the links and generated files this script made
 #           --home DIR           use another home folder (for testing)
 # Exit codes: 0 done, 1 bad setup, 2 a file was edited by hand or is not ours (nothing was changed).
 set -euo pipefail
 
 UNINSTALL=0
+CHECK=0
 HOMEDIR="$HOME"
 while [ $# -gt 0 ]; do
   case "$1" in
+    --check) CHECK=1 ;;
     --uninstall) UNINSTALL=1 ;;
     --home) HOMEDIR="$2"; shift ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -71,6 +74,38 @@ skills_for() {
   esac
 }
 ALL_TOOLS="claude codex copilot posit"
+
+if [ "$CHECK" = 1 ]; then
+  echo "Operating system: $(uname -sr)"
+  echo "Shell running this check: bash $BASH_VERSION (login shell: ${SHELL:-unknown})"
+  echo "Home folder: $HOMEDIR"
+  if [ -f "$CORE/INSTALL.md" ]; then echo "Public copy: $CORE (INSTALL.md present)"; else echo "Public copy: MISSING or INSTALL.md not directly inside $CORE"; fi
+  if [ -f "$PRIVATE/.synced-version" ]; then echo "Install type: UPDATE (already installed)"; else echo "Install type: FIRST INSTALL"; fi
+  if [ -f "$PRIVATE/PRIVATE.md" ]; then echo "Private layer: PRIVATE.md exists"; else echo "Private layer: not set up yet"; fi
+  if [ -f "$PRIVATE/tools.txt" ]; then echo "tools.txt: $(sed -e 's/#.*//' "$PRIVATE/tools.txt" | tr -s '[:space:]' ' ')"; else echo "tools.txt: not written yet"; fi
+  if command -v git >/dev/null 2>&1; then echo "git: installed"; else echo "git: not installed"; fi
+  seen=""
+  { command -v code >/dev/null 2>&1 || [ -d "/Applications/Visual Studio Code.app" ]; } && seen="$seen copilot(VS Code found)"
+  { command -v positron >/dev/null 2>&1 || [ -d "/Applications/Positron.app" ]; } && seen="$seen posit(Positron found)"
+  { command -v claude >/dev/null 2>&1 || [ -d "$HOMEDIR/.claude" ]; } && seen="$seen claude"
+  { command -v codex >/dev/null 2>&1 || [ -d "$HOMEDIR/.codex" ]; } && seen="$seen codex"
+  echo "Tools found on this computer:${seen:- none detected}"
+  echo "Existing instruction files (missing = nothing to assess; ours = made by sync; edited = made by sync then changed by hand; foreign = the user's own file, to assess):"
+  for t in $ALL_TOOLS; do g="$(guide_for "$t")"; echo "  $t: $g = $(file_state "$g")"; done
+  if [ -f "$HOMEDIR/.codex/AGENTS.override.md" ]; then echo "  codex override: EXISTS (Codex reads it instead of AGENTS.md)"; else echo "  codex override: missing"; fi
+  if [ -d "$HOMEDIR/.copilot/instructions" ]; then echo "  copilot extra instructions: $(ls "$HOMEDIR/.copilot/instructions" | tr '\n' ' ')"; else echo "  copilot extra instructions: none"; fi
+  clash=""
+  for d in "$SHARED_SKILLS" "$HOMEDIR/.claude/skills" "$HOMEDIR/.copilot/skills" "$HOMEDIR/.codex/skills"; do
+    for s in "$CORE/skills"/*/; do
+      n="$(basename "$s")"; p="$d/$n"
+      if [ -L "$p" ] && is_managed "$(readlink "$p")"; then continue; fi
+      [ -e "$p" ] && clash="$clash $p"
+    done
+  done
+  echo "Existing skill folders with the same names as ours:${clash:- none}"
+  echo "Check finished; nothing was changed."
+  exit 0
+fi
 
 CORE_GUIDE="$CORE/guidance/CORE.md"
 [ -f "$CORE_GUIDE" ] || { echo "Public guidance not found at $CORE_GUIDE. Install the public copy into $CORE first." >&2; exit 1; }
