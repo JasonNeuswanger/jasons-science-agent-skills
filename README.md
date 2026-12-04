@@ -2,8 +2,8 @@
 
 Guidance and skills that make an AI coding agent work the way a careful scientist would want: it matches claims to
 the evidence, never guesses units or conventions, sizes its work to what you asked for, and keeps passwords and API
-keys out of chats and files. It works with GitHub Copilot, Claude Code, Codex and Posit Assistant, on Windows,
-macOS and Linux. Everything here is free to use, change and share (CC0).
+keys out of chats and files. It works with GitHub Copilot, Claude Code, Codex, Posit Assistant, Gemini CLI
+and Google Antigravity, on Windows, macOS and Linux. Everything here is free to use, change and share (CC0).
 
 This is for GitHub Copilot in VS Code (and the other coding agents above), not the Microsoft Copilot app built into
 Windows.

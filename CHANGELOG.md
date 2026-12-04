@@ -2,6 +2,13 @@
 
 Substantive changes, newest first. Each version number matches the `VERSION` file.
 
+## 0.2.0 (2026-12-04)
+
+Gemini CLI and Google Antigravity can be chosen as tools. Gemini CLI gets the combined guidance in
+`~/.gemini/GEMINI.md` and finds the skills in `~/.agents/skills` itself. Antigravity gets a rules file in
+`~/.gemini/config/` that includes the guidance files directly, and a `skills.json` listing the skill folders,
+because it does not follow links.
+
 ## 0.1.1 (2026-12-04)
 
 Install made sturdier for any model: a read-only check (`sync.ps1 -Check`, `sync.sh --check`) replaces

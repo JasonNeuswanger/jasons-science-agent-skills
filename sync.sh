@@ -65,6 +65,8 @@ guide_for() {
     codex) echo "$HOMEDIR/.codex/AGENTS.md" ;;
     copilot) echo "$HOMEDIR/.copilot/copilot-instructions.md" ;;
     posit) echo "$HOMEDIR/.posit/assistant/AGENTS.md" ;;
+    gemini) echo "$HOMEDIR/.gemini/GEMINI.md" ;;
+    antigravity) echo "$HOMEDIR/.gemini/config/GEMINI.md" ;;
   esac
 }
 skills_for() {
@@ -73,7 +75,24 @@ skills_for() {
     copilot) echo "$HOMEDIR/.copilot/skills" ;;
   esac
 }
-ALL_TOOLS="claude codex copilot posit"
+ALL_TOOLS="claude codex copilot posit gemini antigravity"
+# Gemini CLI reads skills from ~/.agents/skills itself. Antigravity gets a skills.json listing our skill folders,
+# because it does not follow links.
+SKILLS_JSON="$HOMEDIR/.gemini/config/skills.json"
+skills_json() {
+  printf '{\n  "entries": [\n    { "path": "%s" }' "$CORE/skills"
+  [ -d "$PRIVATE/skills" ] && printf ',\n    { "path": "%s" }' "$PRIVATE/skills"
+  printf '\n  ]\n}\n'
+}
+# missing | ours (lists only our skill folders) | foreign
+skills_json_state() {
+  [ -e "$SKILLS_JSON" ] || { echo missing; return; }
+  local t; t="$(read_text "$SKILLS_JSON" | tr -d '[:space:]')"
+  case "$t" in
+    "{\"entries\":[{\"path\":\"$CORE/skills\"}]}"|"{\"entries\":[{\"path\":\"$CORE/skills\"},{\"path\":\"$PRIVATE/skills\"}]}") echo ours ;;
+    *) echo foreign ;;
+  esac
+}
 
 if [ "$CHECK" = 1 ]; then
   echo "Operating system: $(uname -sr)"
@@ -89,9 +108,12 @@ if [ "$CHECK" = 1 ]; then
   { command -v positron >/dev/null 2>&1 || [ -d "/Applications/Positron.app" ]; } && seen="$seen posit(Positron found)"
   { command -v claude >/dev/null 2>&1 || [ -d "$HOMEDIR/.claude" ]; } && seen="$seen claude"
   { command -v codex >/dev/null 2>&1 || [ -d "$HOMEDIR/.codex" ]; } && seen="$seen codex"
+  { command -v gemini >/dev/null 2>&1 || [ -f "$HOMEDIR/.gemini/settings.json" ]; } && seen="$seen gemini(Gemini CLI)"
+  { command -v agy >/dev/null 2>&1 || [ -d "$HOMEDIR/.gemini/antigravity-cli" ] || [ -d "/Applications/Antigravity.app" ]; } && seen="$seen antigravity(Antigravity)"
   echo "Tools found on this computer:${seen:- none detected}"
   echo "Existing instruction files (missing = nothing to assess; ours = made by sync; edited = made by sync then changed by hand; foreign = the user's own file, to assess):"
   for t in $ALL_TOOLS; do g="$(guide_for "$t")"; echo "  $t: $g = $(file_state "$g")"; done
+  echo "  antigravity skills list: $SKILLS_JSON = $(skills_json_state)"
   if [ -f "$HOMEDIR/.codex/AGENTS.override.md" ]; then echo "  codex override: EXISTS (Codex reads it instead of AGENTS.md)"; else echo "  codex override: missing"; fi
   if [ -d "$HOMEDIR/.copilot/instructions" ]; then echo "  copilot extra instructions: $(ls "$HOMEDIR/.copilot/instructions" | tr '\n' ' ')"; else echo "  copilot extra instructions: none"; fi
   clash=""
@@ -133,6 +155,7 @@ if [ "$UNINSTALL" = 1 ]; then
       edited) echo "Left $g in place: it was edited by hand." ;;
     esac
   done
+  if [ "$(skills_json_state)" = ours ]; then rm "$SKILLS_JSON"; echo "Removed $SKILLS_JSON"; fi
   [ -d "$PRIVATE/imported" ] && echo "Your earlier instruction files are kept in $PRIVATE/imported; copy any back if you want them."
   exit 0
 fi
@@ -159,6 +182,15 @@ IMPORTS="@$CORE_GUIDE
 [ -f "$MACHINE" ] && IMPORTS="$IMPORTS@$MACHINE
 "
 CLAUDE_FILE="$(printf '%s' "$IMPORTS" | generated; printf x)"; CLAUDE_FILE="${CLAUDE_FILE%x}"
+# Antigravity expands @[label](path) includes when it loads the rules file.
+INCLUDES="@[public guidance]($CORE_GUIDE)
+
+@[private guidance]($PRIVATE/PRIVATE.md)
+"
+[ -f "$MACHINE" ] && INCLUDES="$INCLUDES
+@[this computer]($MACHINE)
+"
+AGY_FILE="$(printf '%s' "$INCLUDES" | generated; printf x)"; AGY_FILE="${AGY_FILE%x}"
 
 # Refuse before changing anything.
 PROBLEMS=""
@@ -171,6 +203,8 @@ $g was edited by hand since sync wrote it. Move the change into $PRIVATE/PRIVATE
 $g exists and was not made by sync (or is a link). Move its content into $PRIVATE/PRIVATE.md (keep a copy in $PRIVATE/imported), delete it, and run sync again." ;;
   esac
 done
+if printf '%s\n' $CHOSEN | grep -qx antigravity && [ "$(skills_json_state)" = foreign ]; then PROBLEMS="$PROBLEMS
+$SKILLS_JSON exists and was not made by sync. Move its entries elsewhere, delete it, and run sync again."; fi
 SKILL_NAMES=""
 SKILL_PATHS=""
 for root in "$CORE/skills" "$PRIVATE/skills"; do
@@ -193,11 +227,20 @@ if [ -n "$PROBLEMS" ]; then printf '%s\n' "$PROBLEMS" | sed '/^$/d' >&2; echo "N
 REPORT=""
 for t in $CHOSEN; do
   g="$(guide_for "$t")"; mkdir -p "$(dirname "$g")"
-  if [ "$t" = claude ]; then printf '%s' "$CLAUDE_FILE" > "$g"; else printf '%s' "$COMBINED" > "$g"; fi
+  case "$t" in
+    claude) printf '%s' "$CLAUDE_FILE" > "$g" ;;
+    antigravity) printf '%s' "$AGY_FILE" > "$g"; skills_json > "$SKILLS_JSON" ;;
+    *) printf '%s' "$COMBINED" > "$g" ;;
+  esac
   REPORT="$REPORT
   $t: $g"
+  [ "$t" = antigravity ] && REPORT="$REPORT
+  antigravity skills list: $SKILLS_JSON"
 done
 BYTES="$(printf '%s' "$COMBINED" | wc -c | tr -d ' ')"
+if printf '%s\n' $CHOSEN | grep -qx antigravity && [ "$BYTES" -gt 23000 ]; then
+  echo "Warning: the combined guidance is over 23,000 bytes. Antigravity cuts each rules file at 24,000 bytes, so the end of PRIVATE.md may be lost there." >&2
+fi
 if [ "$BYTES" -gt 16384 ]; then
   echo "Warning: the combined guidance is $((BYTES / 1024)) KiB. Codex reads at most 32 KiB of guidance including each project's own AGENTS.md, so keep it under 16 KiB." >&2
 fi

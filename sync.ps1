@@ -82,6 +82,27 @@ $Tools = @{
     codex   = @{ Guide = (Join-Path $HomeDir '.codex\AGENTS.md');                    Skills = $null }
     copilot = @{ Guide = (Join-Path $HomeDir '.copilot\copilot-instructions.md');    Skills = (Join-Path $HomeDir '.copilot\skills') }
     posit   = @{ Guide = (Join-Path $HomeDir '.posit\assistant\AGENTS.md');          Skills = $null }
+    # Gemini CLI reads skills from ~/.agents/skills itself.
+    gemini  = @{ Guide = (Join-Path $HomeDir '.gemini\GEMINI.md');                     Skills = $null }
+    # Antigravity: a rules file with live includes; skills registered in skills.json (it does not follow junctions).
+    antigravity = @{ Guide = (Join-Path $HomeDir '.gemini\config\GEMINI.md');          Skills = $null }
+}
+$ToolNames = @('claude','codex','copilot','posit','gemini','antigravity')
+$SkillsJson = Join-Path $HomeDir '.gemini\config\skills.json'
+function To-Fwd([string]$p) { return ($p -replace '\\', '/') }
+function New-SkillsJson {
+    $roots = @((Join-Path $Core 'skills'), (Join-Path $Private 'skills')) | Where-Object { Test-Path -LiteralPath $_ }
+    $lines = @($roots | ForEach-Object { '    { "path": "' + (To-Fwd $_) + '" }' })
+    return "{`n  `"entries`": [`n" + ($lines -join ",`n") + "`n  ]`n}`n"
+}
+# Antigravity's skills.json: 'missing', 'ours' (lists only our skill folders), or 'foreign'.
+function Get-SkillsJsonState {
+    if (-not (Test-Path -LiteralPath $SkillsJson)) { return 'missing' }
+    $t = (Read-Text $SkillsJson) -replace '\s', ''
+    $c = To-Fwd (Join-Path $Core 'skills'); $p = To-Fwd (Join-Path $Private 'skills')
+    $ok = @("{`"entries`":[{`"path`":`"$c`"}]}", "{`"entries`":[{`"path`":`"$c`"},{`"path`":`"$p`"}]}")
+    if ($ok -contains $t) { return 'ours' }
+    return 'foreign'
 }
 $SharedSkills = Join-Path $AgentsDir 'skills'
 
@@ -99,10 +120,13 @@ if ($Check) {
     if ((Get-Command positron -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Positron')) -or (Test-Path 'C:\Program Files\Positron')) { $seen += 'posit (Positron found)' }
     if ((Get-Command claude -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $HomeDir '.claude'))) { $seen += 'claude' }
     if ((Get-Command codex -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $HomeDir '.codex'))) { $seen += 'codex' }
+    if ((Get-Command gemini -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $HomeDir '.gemini\settings.json'))) { $seen += 'gemini (Gemini CLI)' }
+    if ((Get-Command agy -ErrorAction SilentlyContinue) -or (Test-Path (Join-Path $env:LOCALAPPDATA 'agy')) -or (Test-Path (Join-Path $HomeDir '.gemini\antigravity-cli'))) { $seen += 'antigravity (Antigravity CLI)' }
     "Tools found on this computer: $(if ($seen) { $seen -join ', ' } else { 'none detected' })"
     'Existing instruction files (missing = nothing to assess; ours = made by sync; edited = made by sync then changed by hand; foreign = the user''s own file, to assess):'
     $extra = @{ 'codex override' = (Join-Path $HomeDir '.codex\AGENTS.override.md') }
-    foreach ($name in @('claude','codex','copilot','posit')) { "  ${name}: $($Tools[$name].Guide) = $(Get-FileState $Tools[$name].Guide)" }
+    foreach ($name in $ToolNames) { "  ${name}: $($Tools[$name].Guide) = $(Get-FileState $Tools[$name].Guide)" }
+    "  antigravity skills list: $SkillsJson = $(Get-SkillsJsonState)"
     "  codex override: $($extra['codex override']) = $(if (Test-Path -LiteralPath $extra['codex override']) { 'EXISTS (Codex reads it instead of AGENTS.md)' } else { 'missing' })"
     $ci = Join-Path $HomeDir '.copilot\instructions'
     "  copilot extra instructions: $(if (Test-Path -LiteralPath $ci) { ((Get-ChildItem -LiteralPath $ci -File).Name -join ', ') } else { 'none' })"
@@ -125,8 +149,8 @@ if (Test-Path -LiteralPath $ToolsFile) {
     $Chosen = @(Get-Content -LiteralPath $ToolsFile | ForEach-Object { ($_ -replace '#.*$', '').Trim().ToLower() } | Where-Object { $_ })
 }
 $Unknown = @($Chosen | Where-Object { -not $Tools.ContainsKey($_) })
-if ($Unknown.Count) { Write-Error "Unknown tool name(s) in ${ToolsFile}: $($Unknown -join ', '). Use: claude, codex, copilot, posit."; exit 1 }
-if (-not $Uninstall -and $Chosen.Count -eq 0) { Write-Error "No tools listed in $ToolsFile. Add one per line: claude, codex, copilot, posit."; exit 1 }
+if ($Unknown.Count) { Write-Error "Unknown tool name(s) in ${ToolsFile}: $($Unknown -join ', '). Use: $($ToolNames -join ', ')."; exit 1 }
+if (-not $Uninstall -and $Chosen.Count -eq 0) { Write-Error "No tools listed in $ToolsFile. Add one per line: $($ToolNames -join ', ')."; exit 1 }
 
 # ---- uninstall ----
 if ($Uninstall) {
@@ -144,6 +168,7 @@ if ($Uninstall) {
             'edited' { "Left $g in place: it was edited by hand." }
         }
     }
+    if ((Get-SkillsJsonState) -eq 'ours') { Remove-Item -LiteralPath $SkillsJson; "Removed $SkillsJson" }
     $imp = Join-Path $Private 'imported'
     if (Test-Path -LiteralPath $imp) { "Your earlier instruction files are kept in $imp; copy any back if you want them." }
     exit 0
@@ -156,10 +181,13 @@ if (Test-Path -LiteralPath $Machine) { $Parts += (Read-Text $Machine) }
 $Body = (($Parts | Where-Object { $_.Trim() }) -join "`n")
 $Combined = New-Generated $Body
 
-function To-Fwd([string]$p) { return ($p -replace '\\', '/') }
 $Imports = "@$(To-Fwd $CoreGuide)`n@$(To-Fwd (Join-Path $Private 'PRIVATE.md'))`n"
 if (Test-Path -LiteralPath $Machine) { $Imports += "@$(To-Fwd $Machine)`n" }
 $ClaudeFile = New-Generated $Imports
+# Antigravity expands @[label](path) includes when it loads the rules file.
+$Includes = "@[public guidance]($(To-Fwd $CoreGuide))`n`n@[private guidance]($(To-Fwd (Join-Path $Private 'PRIVATE.md')))`n"
+if (Test-Path -LiteralPath $Machine) { $Includes += "`n@[this computer]($(To-Fwd $Machine))`n" }
+$AntigravityFile = New-Generated $Includes
 
 # ---- refuse before changing anything ----
 $Problems = @()
@@ -169,6 +197,9 @@ foreach ($name in $Chosen) {
         'edited'  { $Problems += "$g was edited by hand since sync wrote it. Move the change into $Private\PRIVATE.md, then delete the file and run sync again." }
         'foreign' { $Problems += "$g exists and was not made by sync (or is a link). Move its content into $Private\PRIVATE.md (keep a copy in $Private\imported), delete it, and run sync again." }
     }
+}
+if (($Chosen -contains 'antigravity') -and (Get-SkillsJsonState) -eq 'foreign') {
+    $Problems += "$SkillsJson exists and was not made by sync. Move its entries elsewhere, delete it, and run sync again."
 }
 $Skills = @{}
 foreach ($root in @((Join-Path $Core 'skills'), (Join-Path $Private 'skills'))) {
@@ -185,11 +216,16 @@ if ($Problems.Count) { $Problems | ForEach-Object { Write-Warning $_ }; Write-Wa
 $Report = @()
 foreach ($name in $Chosen) {
     $g = $Tools[$name].Guide
-    $content = if ($name -eq 'claude') { $ClaudeFile } else { $Combined }
+    $content = switch ($name) { 'claude' { $ClaudeFile } 'antigravity' { $AntigravityFile } default { $Combined } }
     New-Item -ItemType Directory -Force -Path (Split-Path $g) | Out-Null
     [System.IO.File]::WriteAllText($g, $content, $Utf8)
     $size = [Math]::Round($Utf8.GetByteCount($Combined) / 1024, 1)
     $Report += "${name}: $g ($size KiB of guidance)"
+}
+if ($Chosen -contains 'antigravity') {
+    [System.IO.File]::WriteAllText($SkillsJson, (New-SkillsJson), $Utf8)
+    $Report += "antigravity skills list: $SkillsJson"
+    if ($Utf8.GetByteCount($Body) -gt 23000) { Write-Warning 'The combined guidance is over 23,000 bytes. Antigravity cuts each rules file at 24,000 bytes, so the end of PRIVATE.md may be lost there.' }
 }
 $KiB = $Utf8.GetByteCount($Combined) / 1024
 if ($KiB -gt 16) { Write-Warning ("The combined guidance is {0:N1} KiB. Codex reads at most 32 KiB of guidance including each project's own AGENTS.md, so keep it under 16 KiB." -f $KiB) }

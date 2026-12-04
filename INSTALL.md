@@ -65,7 +65,7 @@ language, and ask for approval:
 
 1. **Which tools to set up.** Suggest the ones the check found: **copilot** (GitHub Copilot in VS Code, the Copilot
    app or command line), **claude** (Claude Code), **codex** (OpenAI Codex), **posit** (Posit Assistant in
-   Positron). They can add or remove any.
+   Positron), **gemini** (Gemini CLI), **antigravity** (Google Antigravity). They can add or remove any.
 2. **What happens to their existing instructions**, one of:
    - **Nothing of substance** (missing, empty, or only defaults): the files will be replaced, with copies kept in
      `~/.agents/private/imported/`.
@@ -80,7 +80,8 @@ language, and ask for approval:
    - Existing skill folders with our names: propose moving them to `~/.agents/private/imported/skills/`.
 3. **The folders that will be created or changed:** `~/.agents/private/`, `~/.agents/skills/`, and for each chosen
    tool its guidance file and skills folder (`~/.claude/CLAUDE.md` and `~/.claude/skills/`; `~/.codex/AGENTS.md`;
-   `~/.copilot/copilot-instructions.md` and `~/.copilot/skills/`; `~/.posit/assistant/AGENTS.md`).
+   `~/.copilot/copilot-instructions.md` and `~/.copilot/skills/`; `~/.posit/assistant/AGENTS.md`;
+   `~/.gemini/GEMINI.md`; `~/.gemini/config/GEMINI.md` and `~/.gemini/config/skills.json`).
 4. **An optional short interview** (step 4) to start their private guidance, which they can skip entirely.
 
 When they approve, do steps 3 to 5 and then step 7 without further approval requests.
@@ -136,7 +137,10 @@ bash ~/.agents/core/sync.sh
   guidance, then `PRIVATE.md`, then the computer's file in `~/.agents/private/machines/` if any, joined with blank
   lines; for Claude Code, a `CLAUDE.md` holding `@` import lines for those files instead), and create a directory
   junction (`New-Item -ItemType Junction`) for each skill in `~/.agents/skills` and in each chosen tool's skills
-  folder. Tell the user that sync could not run, so these files must be refreshed the same way after each update.
+  folder. For Antigravity, write `~/.gemini/config/GEMINI.md` with `@[label](path)` include lines for those files
+  and a `~/.gemini/config/skills.json` whose `entries` list the full paths of `~/.agents/core/skills` and
+  `~/.agents/private/skills`. Tell the user that sync could not run, so these files must be refreshed the same
+  way after each update.
 - **Size warning:** tell the user; their `PRIVATE.md` is probably long enough to crowd out project instructions
   in Codex.
 
