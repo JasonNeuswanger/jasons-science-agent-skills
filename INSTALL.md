@@ -103,7 +103,6 @@ Say again that this is optional and any question can be skipped. Ask one or two 
 3. Do you use Zotero? Through which library or institution do you get journal articles, and do you know its LibKey
    library ID?
 4. Your main projects, with their folders.
-5. Anything you always want or never want an agent to do.
 
 Fill `~/.agents/core/templates/private/PRIVATE.md` with the answers (merged with anything kept in step 2) and save
 it as `~/.agents/private/PRIVATE.md`. Leave skipped items blank. If the user skips everything, still copy the
