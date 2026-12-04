@@ -43,6 +43,14 @@ each existing instruction file, and any existing skill folders with the same nam
 - **Update:** if it says `UPDATE`, skip to step 6.
 - **First install:** continue with step 2, even if `~/.agents/core` was already there from an earlier attempt that
   stopped partway.
+- **Earlier setup:** if the check says `~/.agents` is itself a git repository, it holds an earlier personal
+  setup, and this install nests inside it. Treat this as a first install, and add to the step 2 proposal: update
+  it (`git -C ~/.agents pull`), then make it the private layer by renaming `~/.agents` to `~/.agents-moving`,
+  creating `~/.agents`, and moving `~/.agents-moving/core` to `~/.agents/core` and `~/.agents-moving` to
+  `~/.agents/private`. Run the check again afterwards. If the moved folder has a `PRIVATE.md`, it is already a
+  private layer for these skills: keep its `PRIVATE.md` and `tools.txt`, follow any migration notes in its
+  `README.md`, and skip the interview. Instruction files or skill folders that are links into the old setup are
+  removed in step 3, not copied.
 - **The check itself is blocked** by the computer's script policy: say so, then gather the same facts with
   individual read-only commands (which policy allows), and continue.
 
@@ -91,7 +99,9 @@ When they approve, do steps 3 to 5 and then step 7 without further approval requ
 - Create `~/.agents/private/`. Write the chosen tools to `~/.agents/private/tools.txt`, one name per line,
   starting from `~/.agents/core/templates/private/tools.txt`.
 - Copy each existing guidance file into `~/.agents/private/imported/` with the tool in its name (for example
-  `codex-AGENTS.md`), then delete the original, since sync will write it.
+  `codex-AGENTS.md`), then delete the original, since sync will write it. A guidance file that is a link into an
+  earlier setup in `~/.agents` is only removed. So are links in `~/.claude/skills`, `~/.codex/skills` and
+  `~/.copilot/skills` that point into that earlier setup.
 - Move existing same-named skill folders into `~/.agents/private/imported/skills/`.
 - Carry out whatever was agreed for override and extra instruction files.
 

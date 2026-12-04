@@ -99,6 +99,9 @@ if [ "$CHECK" = 1 ]; then
   echo "Shell running this check: bash $BASH_VERSION (login shell: ${SHELL:-unknown})"
   echo "Home folder: $HOMEDIR"
   if [ -f "$CORE/INSTALL.md" ]; then echo "Public copy: $CORE (INSTALL.md present)"; else echo "Public copy: MISSING or INSTALL.md not directly inside $CORE"; fi
+  if [ -d "$AGENTS/.git" ]; then echo "Earlier setup: $AGENTS is itself a git repository ($(git -C "$AGENTS" remote get-url origin 2>/dev/null || echo 'no remote')); see INSTALL.md step 1"; fi
+  other="$(ls -A "$AGENTS" 2>/dev/null | grep -vx -e core -e private -e skills -e .git | tr '\n' ' ' || true)"
+  [ -n "$other" ] && echo "Other items in $AGENTS: $other"
   if [ -f "$PRIVATE/.synced-version" ]; then echo "Install type: UPDATE (already installed)"; else echo "Install type: FIRST INSTALL"; fi
   if [ -f "$PRIVATE/PRIVATE.md" ]; then echo "Private layer: PRIVATE.md exists"; else echo "Private layer: not set up yet"; fi
   if [ -f "$PRIVATE/tools.txt" ]; then echo "tools.txt: $(sed -e 's/#.*//' "$PRIVATE/tools.txt" | tr -s '[:space:]' ' ')"; else echo "tools.txt: not written yet"; fi
@@ -259,6 +262,8 @@ for d in $DIRS; do
     if is_managed "$target"; then
       want="$(paste -d'|' <(printf '%s\n' "$SKILL_NAMES" | sed '/^$/d') <(printf '%s\n' "$SKILL_PATHS" | sed '/^$/d') | awk -F'|' -v n="$n" '$1==n{print $2}')"
       if [ "$want" != "$target" ] || [ ! -d "$target" ]; then rm "$e"; fi
+    elif [ ! -e "$e" ] && printf '%s\n' "$SKILL_NAMES" | grep -qx "$n"; then
+      rm "$e"  # broken link from an earlier setup
     fi
   done
   for s in $(printf '%s\n' "$SKILL_PATHS" | sed '/^$/d'); do

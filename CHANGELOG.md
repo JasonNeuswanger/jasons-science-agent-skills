@@ -9,6 +9,9 @@ Gemini CLI and Google Antigravity can be chosen as tools. Gemini CLI gets the co
 `~/.gemini/config/` that includes the guidance files directly, and a `skills.json` listing the skill folders,
 because it does not follow links.
 
+The install now recognizes an earlier setup kept directly in `~/.agents` (a git repository there) and moves it
+into the private layer, and sync replaces broken skill links left by such a setup.
+
 ## 0.1.1 (2026-12-04)
 
 Install made sturdier for any model: a read-only check (`sync.ps1 -Check`, `sync.sh --check`) replaces

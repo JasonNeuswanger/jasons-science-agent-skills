@@ -112,6 +112,9 @@ if ($Check) {
     "PowerShell: $($PSVersionTable.PSVersion) ($($PSVersionTable.PSEdition)); language mode: $($ExecutionContext.SessionState.LanguageMode)"
     "Home folder: $HomeDir"
     "Public copy: $(if (Test-Path -LiteralPath (Join-Path $Core 'INSTALL.md')) { "$Core (INSTALL.md present)" } else { 'MISSING or INSTALL.md not directly inside ' + $Core })"
+    if (Test-Path -LiteralPath (Join-Path $AgentsDir '.git')) { "Earlier setup: $AgentsDir is itself a git repository$(if (Get-Command git -ErrorAction SilentlyContinue) { ' (' + (git -C $AgentsDir remote get-url origin 2>$null) + ')' }); see INSTALL.md step 1" }
+    $other = @(Get-ChildItem -LiteralPath $AgentsDir -Force -ErrorAction SilentlyContinue | Where-Object { @('core','private','skills','.git') -notcontains $_.Name } | ForEach-Object { $_.Name })
+    if ($other) { "Other items in ${AgentsDir}: $($other -join ', ')" }
     "Install type: $(if (Test-Path -LiteralPath (Join-Path $Private '.synced-version')) { 'UPDATE (already installed)' } else { 'FIRST INSTALL' })"
     "Private layer: $(if (Test-Path -LiteralPath (Join-Path $Private 'PRIVATE.md')) { 'PRIVATE.md exists' } else { 'not set up yet' }); tools.txt: $(if (Test-Path -LiteralPath (Join-Path $Private 'tools.txt')) { ((Get-Content -LiteralPath (Join-Path $Private 'tools.txt') | Where-Object { $_ -and -not $_.StartsWith('#') }) -join ', ') } else { 'not written yet' })"
     "git: $(if (Get-Command git -ErrorAction SilentlyContinue) { 'installed' } else { 'not installed' })"
@@ -240,6 +243,7 @@ foreach ($d in ($Dirs | Select-Object -Unique)) {
         if ((Test-Managed $t) -and ((-not $Skills.ContainsKey($e.Name)) -or ($Skills[$e.Name] -ne $t.TrimEnd('\')) -or -not (Test-Path -LiteralPath $t))) {
             Remove-Link $e.FullName
         }
+        elseif ($Skills.ContainsKey($e.Name) -and -not (Test-Path -LiteralPath $t)) { Remove-Link $e.FullName }  # broken link from an earlier setup
     }
     foreach ($n in $Skills.Keys) {
         $p = Join-Path $d $n
