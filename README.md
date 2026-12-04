@@ -54,7 +54,7 @@ to keep your folders free of stray copies and leftovers.
 Your own preferences, computers, projects and accounts go in `.agents/private` in your home folder, never in this
 repository. The install starts it for you, from your existing instructions and an optional short interview. To add
 to it later, tell your agent in your own words, for example: "Add to my private agent guidance that I
-work in R and want commands for whatever shell I'm using." To add your own details to
+mostly work in R." To add your own details to
 a skill, such as your library's access routes, put them in `.agents/private/overlays/<skill name>.md`. If you want
 the same private layer on several computers, keep it in a private GitHub repository.
 
