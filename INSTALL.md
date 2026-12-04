@@ -99,7 +99,11 @@ When they approve, do steps 3 to 5 and then step 7 without further approval requ
 Say again that this is optional and any question can be skipped. Ask one or two at a time:
 
 1. How should the agent address you, and what is your field?
-2. Which shell do you use (for example PowerShell, zsh or bash)?
+2. Which shell do you use? The check in step 1 already shows the likely answer; offer the usual options for
+   their system:
+   - Windows: Windows PowerShell (built in), PowerShell 7 (if installed), or Git Bash.
+   - macOS: zsh (the default since 2019) or bash.
+   - Linux: bash (most common) or zsh.
 3. Do you use Zotero? Through which library or institution do you get journal articles, and do you know its LibKey
    library ID?
 4. Your main projects, with their folders.
